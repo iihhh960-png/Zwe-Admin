@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WINGO PRO ADMIN</title>
+    <style>
+        body { background: #000; color: #39ff14; font-family: monospace; padding: 15px; margin: 0; }
+        .panel { border: 2px solid #39ff14; border-radius: 15px; padding: 20px; box-shadow: 0 0 15px rgba(57, 255, 20, 0.4); }
+        h2 { text-align: center; color: #39ff14; font-size: 1.2rem; margin-bottom: 20px; }
+        label { font-size: 0.8rem; display: block; margin-bottom: 5px; }
+        input, select { width: 100%; padding: 12px; margin-bottom: 15px; background: #111; border: 1px solid #39ff14; color: #39ff14; border-radius: 8px; box-sizing: border-box; outline: none; }
+        button { width: 100%; padding: 15px; background: #39ff14; color: #000; font-weight: bold; border: none; border-radius: 8px; cursor: pointer; transition: 0.3s; }
+        button:hover { background: #fff; box-shadow: 0 0 20px #39ff14; }
+        .user-list { margin-top: 30px; text-align: left; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.7rem; }
+        th, td { border: 1px solid #39ff14; padding: 8px; text-align: left; }
+        .revoke-btn { background: #ff0033; color: #fff; border: none; padding: 4px 8px; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+
+<div class="panel">
+    <h2>> WINGO_PRO // ADMIN</h2>
+    
+    <label>> AUTHORIZE_DEVICE</label>
+    <input type="text" id="deviceId" placeholder="PASTE DEVICE ID HERE">
+    
+    <div style="display:flex; gap:10px;">
+        <input type="number" id="duration" value="1" style="width: 40%;">
+        <select id="unit">
+            <option value="h">HOURS</option>
+            <option value="d">DAYS</option>
+            <option value="M">MONTHS</option>
+        </select>
+    </div>
+    
+    <button onclick="authorize()">AUTHORIZE & UPDATE</button>
+
+    <div class="user-list">
+        <label>> USER_DATABASE</label>
+        <table>
+            <thead>
+                <tr>
+                    <th>DEVICE ID</th>
+                    <th>EXPIRY</th>
+                    <th>ACTION</th>
+                </tr>
+            </thead>
+            <tbody id="tableBody"></tbody>
+        </table>
+    </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+<script>
+    // သင်ပေးလိုက်တဲ့ Config အချက်အလက်များ
+    const firebaseConfig = {
+      apiKey: "AIzaSyB3ylahvVaE1aXy3JTfUAtwM_24rOltFUk",
+      databaseURL: "https://myadminpanel-f0c94-default-rtdb.firebaseio.com",
+      projectId: "myadminpanel-f0c94"
+    };
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    function authorize() {
+        const id = document.getElementById('deviceId').value.trim();
+        const amount = parseInt(document.getElementById('duration').value);
+        const unit = document.getElementById('unit').value;
+        
+        if(!id) return alert("Device ID ထည့်ပါဦး");
+
+        let expiry = new Date();
+        if(unit === 'h') expiry.setHours(expiry.getHours() + amount);
+        if(unit === 'd') expiry.setDate(expiry.getDate() + amount);
+        if(unit === 'M') expiry.setMonth(expiry.getMonth() + amount);
+
+        db.ref('users/' + id).set({
+            DeviceId: id,
+            Expiry: expiry.getTime(),
+            Status: "ACTIVE"
+        }).then(() => {
+            alert("Authorized Success!");
+            document.getElementById('deviceId').value = "";
+        });
+    }
+
+    // Database ထဲက စာရင်းကို Table မှာ ပြပေးခြင်း
+    db.ref('users').on('value', (snapshot) => {
+        const tableBody = document.getElementById('tableBody');
+        tableBody.innerHTML = "";
+        snapshot.forEach((child) => {
+            const data = child.val();
+            const expiryDate = new Date(data.Expiry).toLocaleString();
+            
+            tableBody.innerHTML += `
+                <tr>
+                    <td>${data.DeviceId}</td>
+                    <td>${expiryDate}</td>
+                    <td><button class="revoke-btn" onclick="revokeAccess('${data.DeviceId}')">REVOKE</button></td>
+                </tr>
+            `;
+        });
+    });
+
+    function revokeAccess(id) {
+        if(confirm("Access ပိတ်မှာ သေချာပါသလား?")) {
+            db.ref('users/' + id).remove();
+        }
+    }
+</script>
+</body>
+</html>
